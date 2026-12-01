@@ -1,0 +1,108 @@
+/* The €49 buyer journey. Other editions, shared previews and paid returns keep
+   their existing layout and behaviour. */
+.purchase-intro, .purchase-stage-heading, .purchase-preview-note { display: none; }
+body.gift-purchase-flow { background: radial-gradient(ellipse at 75% 16%, #35221d, #100e0d 65%); }
+.gift-purchase-flow header { padding-block: 16px; }
+.gift-purchase-flow main { max-width: 1120px; padding: 30px 24px 60px; }
+.gift-purchase-flow main > .eyebrow,
+.gift-purchase-flow main > h1,
+.gift-purchase-flow main > .intro,
+.gift-purchase-flow .gift-steps { display: none; }
+.gift-purchase-flow .purchase-intro { display: block; margin-bottom: 25px; }
+.gift-purchase-flow .purchase-intro .eyebrow { font-size: 11px; letter-spacing: .15em; }
+.gift-purchase-flow .purchase-intro h1 { font-size: clamp(34px, 4.3vw, 50px); line-height: 1.12; margin: 9px 0 10px; }
+.gift-purchase-flow .purchase-intro p { color: #cdbfa9; margin: 0; font-size: 15px; line-height: 1.65; }
+.gift-purchase-flow .layout { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 36px; margin-top: 0; align-items: start; }
+.gift-purchase-flow .form { padding: 25px 28px 27px; border-radius: 14px; background: linear-gradient(145deg, #201b15, #141210); border-color: #a68a5e66; box-shadow: 0 14px 40px #0005, inset 0 1px #fff1; }
+.gift-purchase-flow .gift-form-heading { font-size: 12px; letter-spacing: .05em; padding-bottom: 17px; }
+.gift-purchase-flow .gift-form-heading strong { font-size: 28px; white-space: nowrap; }
+.gift-purchase-flow .form label { font-size: 12px; letter-spacing: .04em; margin: 18px 0 7px; }
+.gift-purchase-flow .form input,
+.gift-purchase-flow .form textarea { padding: 12px 13px; min-height: 47px; background: #100f0d; border-color: #8b75544d; border-radius: 7px; }
+.gift-purchase-flow .form textarea { min-height: 100px; resize: vertical; }
+.gift-purchase-flow .form input:focus,
+.gift-purchase-flow .form textarea:focus { outline: 2px solid #dcbc83; outline-offset: 2px; }
+.gift-purchase-flow .form input[aria-invalid="true"] { border-color: #e7a599; }
+.gift-purchase-flow .message-suggestions { margin: 13px 0 0; }
+.gift-purchase-flow .suggestions-label { font-size: 11px; letter-spacing: .025em; margin-bottom: 7px; }
+.gift-purchase-flow .form .message-carousel { min-height: 48px; padding: 10px 12px; margin: 0; font: italic 14px/1.45 Georgia, serif; letter-spacing: 0; color: #dfc89f; background: #2b2217; border: 1px solid #a58a5d55; box-shadow: none; text-transform: none; }
+.gift-purchase-flow #preview { margin-top: 22px; padding: 14px 16px; min-height: 51px; font-size: 15px; letter-spacing: .01em; border-radius: 7px; box-shadow: inset 0 1px #fff8, 0 4px 0 #5c4021, 0 8px 17px #0005; }
+.gift-purchase-flow .purchase-preview-note { display: block; color: #bfb19b; text-align: center; font-size: 12px; line-height: 1.5; margin: 14px 0 0; }
+.purchase-field-error { color: #f0b9a9; font-size: 13px; margin: 7px 0 0; }
+.purchase-field-error[hidden] { display: none; }
+.gift-purchase-flow label[for="tier"],
+.gift-purchase-flow #tier,
+.gift-purchase-flow #printGiftPreview,
+.gift-purchase-flow #giftAvailabilityNote,
+.gift-purchase-flow .share-panel,
+.gift-purchase-flow .share-privacy,
+.gift-purchase-flow #shareStatus,
+.gift-purchase-flow #previewPurchaseActions,
+.gift-purchase-flow #experienceLink,
+.gift-purchase-flow #experienceNote,
+.gift-purchase-flow #replay { display: none !important; }
+.gift-purchase-flow .stage { position: sticky; top: 24px; margin: 0; padding: 26px 22px 28px; min-height: 0; border: 1px solid #b79a6e55; border-radius: 14px; background: radial-gradient(ellipse at 80% 10%, #58332c88, transparent 65%), #191410; box-shadow: 0 14px 40px #0004; }
+.gift-purchase-flow .purchase-stage-heading { display: block; margin-bottom: 30px; width: 100%; text-align: left; }
+.gift-purchase-flow .purchase-stage-heading span { font-size: 11px; color: #d5b87f; letter-spacing: .12em; text-transform: uppercase; }
+.gift-purchase-flow .purchase-stage-heading h2 { font: 27px/1.25 'Playfair Display', Georgia, serif; margin: 6px 0 0; color: #f1dfbe; }
+.gift-purchase-flow .stage .envelope { width: min(340px, 100%); height: 220px; margin: 12px 0 0; flex-shrink: 0; }
+.gift-purchase-flow .stage .envelope:disabled { cursor: default; }
+.gift-purchase-flow .stage .letter { gap: 7px; }
+.gift-purchase-flow .stage .letter .monogram { font-size: 48px; }
+.gift-purchase-flow .stage .letter strong { font-size: 20px; }
+.gift-purchase-flow .stage .letter .message { font-size: 12px; }
+.gift-purchase-flow .stage .hint { max-width: 32ch; margin: 26px 0 0; font-size: 13px; letter-spacing: 0; color: #c8b494; }
+.gift-purchase-flow #richGiftCheckoutBox { display: none; width: 100%; margin: 20px 0 0; padding: 21px 0 0; border: 0; border-top: 1px solid #aa8a5755; border-radius: 0; background: transparent; text-align: left; }
+.gift-purchase-flow.gift-preview-ready #richGiftCheckoutBox:not([hidden]) { display: block; }
+.gift-purchase-flow.gift-preview-ready .stage .envelope { margin-top: 93px; }
+.gift-purchase-flow.gift-preview-ready .stage .hint { display: none; }
+.gift-purchase-flow #giftFullText { width: 100% !important; padding: 17px 16px !important; margin: 17px 0 0 !important; border-color: #9c7b4655 !important; }
+.gift-purchase-flow #giftFullName { font-size: 22px !important; }
+.gift-purchase-flow #giftFullMessage { font-size: 15px !important; line-height: 1.55 !important; }
+.gift-purchase-flow .gift-checkout__top { font-size: 12px; letter-spacing: .045em; }
+.gift-purchase-flow .gift-checkout__top strong { font-size: 29px; }
+.gift-purchase-flow #buyRichGift { min-height: 52px; padding: 14px 15px; margin-top: 15px; font: 800 15px/1.45 Manrope, Arial, sans-serif; letter-spacing: .015em; cursor: pointer; box-shadow: inset 0 1px #fff8, 0 4px 0 #5c4021, 0 8px 17px #0004; }
+.gift-purchase-flow #buyRichGift:disabled { cursor: wait; }
+.gift-purchase-flow .gift-checkout p { font-size: 12px; line-height: 1.6; letter-spacing: 0; }
+.gift-purchase-flow .gift-checkout a { color: #efd4a1; text-underline-offset: 3px; }
+.gift-purchase-flow #checkoutNote { min-height: 19px; }
+.gift-purchase-flow #editPreviewMessage { margin: 17px 0 0; padding: 9px 12px; min-height: 42px; font-size: 14px; color: #e2c69a; cursor: pointer; }
+.gift-purchase-flow #editPreviewMessage[hidden] { display: none; }
+.gift-purchase-options { margin: 15px 0 0; padding: 10px 0; border-block: 1px solid #9b7d4940; }
+.gift-purchase-options summary { cursor: pointer; color: #d8bd90; font: 13px/1.6 Manrope, Arial, sans-serif; }
+.gift-purchase-options[open] summary { margin-bottom: 12px; }
+.gift-purchase-options .wall-choice { margin-top: 0 !important; padding: 0 !important; border: 0 !important; }
+.gift-purchase-options .wall-choice label { display: flex; align-items: flex-start; font-size: 13px !important; line-height: 1.55; }
+.gift-purchase-options .wall-choice input[type="checkbox"],
+.gift-purchase-options .recovery-option input { width: 17px; height: 17px; min-height: 0; flex-shrink: 0; accent-color: #d6b375; }
+.gift-purchase-options #wallAliasWrap { margin-top: 10px; }
+.gift-purchase-options #wallAliasWrap label { display: block; font-size: 12px; margin-bottom: 6px; }
+.gift-purchase-options #wallAlias { width: 100%; padding: 10px 12px; border: 1px solid #8b755488; border-radius: 5px; background: #100f0d; color: #f0dec0; font: 16px Manrope, Arial, sans-serif; }
+.gift-purchase-options .recovery-option { font: 13px/1.55 Manrope, Arial, sans-serif; margin-top: 13px; }
+.gift-purchase-flow .footer { font-size: 11px; padding: 20px 16px 30px; }
+@media (max-width: 800px) {
+  .gift-purchase-flow main { padding: 24px 18px 34px; }
+  .gift-purchase-flow header { padding: 13px 18px; }
+  .gift-purchase-flow header a { font-size: 11px; letter-spacing: .05em; }
+  .gift-purchase-flow .purchase-intro { margin-bottom: 19px; }
+  .gift-purchase-flow .purchase-intro h1 { font-size: 38px; }
+  .gift-purchase-flow .purchase-intro p { font-size: 14px; }
+  .gift-purchase-flow .layout { grid-template-columns: minmax(0, 1fr); gap: 23px; }
+  .gift-purchase-flow .form { padding: 20px 19px 24px; }
+  .gift-purchase-flow .stage { display: none; position: static; padding: 22px 18px; scroll-margin-top: 12px; }
+  .gift-purchase-flow.gift-preview-ready .stage { display: flex; }
+  .gift-purchase-flow .stage .envelope { height: 205px; }
+  .gift-purchase-flow .purchase-stage-heading { margin-bottom: 18px; }
+  .gift-purchase-flow.gift-preview-ready .stage .envelope { margin-top: 90px; }
+  .gift-purchase-flow #richGiftCheckoutBox { margin-top: 17px; }
+}
+@media (max-width: 360px) {
+  .gift-purchase-flow main { padding-inline: 12px; }
+  .gift-purchase-flow .form { padding-inline: 16px; }
+  .gift-purchase-flow .stage { padding-inline: 14px; }
+  .gift-purchase-flow .stage .envelope { height: 185px; }
+  .gift-purchase-flow #buyRichGift { font-size: 14px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .gift-purchase-flow * { scroll-behavior: auto !important; }
+}

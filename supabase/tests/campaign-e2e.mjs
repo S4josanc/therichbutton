@@ -15,19 +15,39 @@ const mockStripe = 'https://checkout.stripe.com/c/pay/mock-only';
 const recoveryToken = '10000000-0000-4000-8000-000000000001';
 const ad = 'vault-v1-los-angeles';
 const tags = 'utm_source=meta&utm_medium=paid_social&utm_campaign=christmas_2026&utm_content=' + ad + '&utm_term=los-angeles';
+const defaultDedication = 'Money can’t buy happiness. So I bought you this instead.';
 const settle = () => new Promise(resolve => setImmediate(resolve));
 
-function render(url, { failedCheckout = false, offerActive = false, staleGiftQuote = false, storageBlocked = false, recovery = recoveryToken } = {}) {
+function render(url, { failedCheckout = false, offerActive = false, staleGiftQuote = false, storageBlocked = false, recovery = recoveryToken, draft = null } = {}) {
   const location = new URL(url, origin);
   assert.equal(location.origin, origin);
   const name = location.pathname.slice(1) || 'index.html';
   assert.ok(['index.html', 'gift.html', 'rich-gift.html', 'open-gift.html'].includes(name));
   const { document, window: dom } = parseHTML(fs.readFileSync(new URL(name, siteRoot), 'utf8'));
-  const panel = document.getElementById('paidGiftPanel');
-  if (panel) panel.scrollIntoView = () => {};
-  const events = [], checkouts = [], redirects = [];
+  const events = [], checkouts = [], redirects = [], focused = [], scrolled = [];
   location.assign = location.replace = target => { redirects.push(target); };
   // Supply the browser properties required by the real purchase and gift handlers.
+  for (const element of document.querySelectorAll('*')) {
+    element.focus = () => { focused.push(element); };
+    element.scrollIntoView = options => { scrolled.push({element, options}); };
+    // Linkedom calls target listeners in registration order, ignoring capture.
+    // Browsers run capture listeners first, including the standalone test-mode
+    // guard and the compact preview's replacement for the legacy click handler.
+    const add = element.addEventListener.bind(element);
+    const remove = element.removeEventListener.bind(element);
+    const clicks = [];
+    element.addEventListener = (type, listener, options) => {
+      if (type !== 'click') return add(type, listener, options);
+      for (const entry of clicks) remove(type, entry.listener, entry.options);
+      clicks.push({listener, options, capture: options === true || options?.capture === true});
+      clicks.sort((a,b) => Number(b.capture) - Number(a.capture));
+      for (const entry of clicks) add(type, entry.listener, entry.options);
+    };
+    if (element.tagName === 'BUTTON') {
+      const click = element.click.bind(element);
+      element.click = () => { if (!element.disabled) click(); };
+    }
+  }
   for (const input of document.querySelectorAll('input')) input.checked = input.hasAttribute('checked');
   for (const select of document.querySelectorAll('select')) {
     Object.defineProperty(select, 'value', { writable: true, value: select.querySelector('option[selected], option')?.value });
@@ -37,7 +57,7 @@ function render(url, { failedCheckout = false, offerActive = false, staleGiftQuo
     dialog.showModal = () => { dialog.open = true; };
     dialog.close = () => { dialog.open = false; dialog.dispatchEvent(new dom.Event('close')); };
   }
-  const session = new Map();
+  const session = new Map(draft ? [['rich-gift-draft', JSON.stringify(draft)]] : []);
   const context = vm.createContext({
     document, location, URL, URLSearchParams, CustomEvent: dom.CustomEvent, Event: dom.Event,
     AbortSignal, crypto: webcrypto, navigator: { userAgent: 'offline-test' }, matchMedia: () => ({ matches: true }),
@@ -83,7 +103,7 @@ function render(url, { failedCheckout = false, offerActive = false, staleGiftQuo
     if (src) {
       const asset = new URL(src, location);
       assert.equal(asset.origin, origin);
-      assert.ok(['/campaign.js','/shop-offer.js','/gift-ad-measure.js'].includes(asset.pathname));
+      assert.ok(['/campaign.js','/shop-offer.js','/gift-ad-measure.js','/gift-purchase.js'].includes(asset.pathname));
       source = fs.readFileSync(new URL(asset.pathname.slice(1), siteRoot), 'utf8');
     }
     vm.runInContext(source, context, { filename: src || name });
@@ -94,11 +114,14 @@ function render(url, { failedCheckout = false, offerActive = false, staleGiftQuo
     return new URL(anchor.getAttribute('href'), location).href;
   }
   async function submit() {
-    document.querySelector('#name').value = 'Fixture recipient';
+    const recipient = document.querySelector('#name');
+    recipient.value = 'Fixture recipient';
+    recipient.dispatchEvent(new dom.Event('input', {bubbles:true}));
+    if (document.body.classList.contains('gift-purchase-flow')) document.querySelector('#preview').click();
     document.querySelector('#buyRichGift').click();
     await settle();
   }
-  return { document, events, checkouts, redirects, link, submit };
+  return { document, events, checkouts, redirects, link, submit, focused, scrolled };
 }
 
 test('tagged home → gift explainer → checkout, without leaking the full URL or a personal value', async () => {
@@ -116,11 +139,12 @@ test('tagged home → gift explainer → checkout, without leaking the full URL 
   const gift = render(giftUrl);
   await gift.submit();
   assert.deepEqual(gift.checkouts, [{ endpoint: 'rich-gift-checkout', payload: {
-    recipient: 'Fixture recipient', sender: '', message: '', expected_amount_cents:4900, campaign_ad: ad, wall_opt_in: false, wall_alias: null
+    recipient: 'Fixture recipient', sender: '', message: defaultDedication, expected_amount_cents:4900, campaign_ad: ad, wall_opt_in: false, wall_alias: null
   } }]);
   assert.deepEqual(gift.redirects, [mockStripe]);
   assert.deepEqual(gift.events, [
     {event:'page_view',page:'gift',campaign_ad:ad},
+    {event:'gift_personalize_start',page:'gift',campaign_ad:ad},
     {event:'gift_checkout_click',page:'gift',campaign_ad:ad}
   ]);
 });
@@ -203,7 +227,7 @@ test('a failed checkout after cancellation remains retryable without a purchase 
   assert.match(gift.document.querySelector('#checkoutNote').textContent, /could not confirm/i);
   assert.equal(gift.document.querySelector('#buyRichGift').disabled, false);
   assert.deepEqual(gift.redirects, []);
-  assert.deepEqual(gift.events, [{event:'gift_checkout_click',page:'gift',campaign_ad:ad}]);
+  assert.deepEqual(gift.events, ['gift_personalize_start','gift_checkout_click'].map(event => ({event,page:'gift',campaign_ad:ad})));
 });
 
 test('the direct gift CTA keeps the tag but an incomplete form never starts checkout', async () => {
@@ -296,7 +320,7 @@ test('multiple attempts at an incomplete or failed purchase count as one click p
   const button = page.document.getElementById('buyRichGift');
   button.click(); button.click();
   await page.submit(); await page.submit();
-  assert.deepEqual(page.events.map(x=>x.event), ['page_view','gift_checkout_click']);
+  assert.deepEqual(page.events.map(x=>x.event), ['page_view','gift_personalize_start','gift_checkout_click']);
   assert.equal(page.checkouts.length,2);
 });
 
@@ -309,7 +333,7 @@ test('organic Gift navigation, cancellation and repeated checkout use one editor
   const formUrl = article.link('.button');
   assert.equal(new URL(formUrl).searchParams.get('trb_post'), id);
   for (const url of [formUrl,formUrl + '&checkout=cancelled']) {
-    const gift = render(url);
+    const gift = render(url, {failedCheckout:true});
     await gift.submit();
     await gift.submit();
     assert.equal(gift.checkouts.length, 2);
@@ -317,7 +341,7 @@ test('organic Gift navigation, cancellation and repeated checkout use one editor
     assert.deepEqual(gift.events.filter(e => e.organic_post_id), [
       {event:'organic_checkout_click',page:'gift',organic_post_id:id}]);
     const generic = gift.events.filter(e => !e.organic_post_id);
-    const expected = [{event:'gift_checkout_click',page:'gift'}];
+    const expected = ['gift_personalize_start','gift_checkout_click'].map(event => ({event,page:'gift'}));
     if (url === formUrl) expected.unshift({event:'page_view',page:'gift'});
     assert.deepEqual(generic, expected);
   }
@@ -354,55 +378,198 @@ test('ordinary edition Payment Links and Black Friday checkout keep the originat
   assert.deepEqual(gift.redirects, [mockStripe]);
 });
 
-test('the opened buyer preview returns to the existing checkout with the current price and draft', async () => {
+test('one preview click opens the gift and its original checkout preserves price, attribution and double-click protection', async () => {
   for (const offerActive of [false, true]) {
-    const {document, checkouts, redirects} = render('/gift.html?tier=rich-gift', {offerActive});
+    const {document, checkouts, redirects, events} = render('/gift.html?tier=rich-gift&' + tags, {offerActive});
     await settle();
     const get = id => document.getElementById(id);
-    const actions = get('previewPurchaseActions');
     const expectedPrice = offerActive ? '€24.50' : '€49';
-    assert.equal(actions.hidden, true);
-    get('name').value = 'Alex';
-    get('sender').value = 'Sam';
-    get('message').value = 'A personal dedication';
-    get('envelope').scrollIntoView = () => {};
+    assert.equal(document.body.classList.contains('gift-purchase-flow'), true);
+    assert.equal(document.body.classList.contains('gift-preview-ready'), false);
+    assert.equal(get('envelope').disabled, true);
+    assert.equal(document.querySelectorAll('#buyRichGift').length, 1);
+    assert.equal(get('richGiftCheckoutBox').parentNode, document.querySelector('.stage'));
+    assert.equal(get('giftRecoveryDialog').closest('details'), null);
+    for (const [id, value] of [['name','Alex'],['sender','Sam'],['message','A personal dedication']]) {
+      get(id).value = value;
+      get(id).dispatchEvent(new document.defaultView.Event('input'));
+    }
     get('preview').click();
-    get('envelope').click();
-    assert.equal(actions.hidden, false);
+    assert.equal(document.body.classList.contains('gift-preview-ready'), true);
+    assert.equal(get('envelope').classList.contains('open'), true);
+    assert.equal(get('giftFullText').hidden, false);
+    assert.equal(get('giftFullName').textContent, 'Alex');
+    assert.equal(get('giftFullMessage').textContent, 'A personal dedication');
+    assert.equal(get('giftFullSender').textContent, 'A GIFT FROM Sam');
     assert.equal(get('previewGiftPrice').textContent, expectedPrice);
-    let focused, shown;
-    get('message').focus = () => { focused = 'message'; };
-    get('message').scrollIntoView = () => { shown = 'message'; };
-    get('buyRichGift').focus = () => { focused = 'buy'; };
-    get('richGiftCheckoutBox').scrollIntoView = () => { shown = 'checkout'; };
-    get('editPreviewMessage').click();
-    assert.equal(focused, 'message');
-    assert.equal(shown, 'message');
-    get('sendPreviewGift').click();
-    get('sendPreviewGift').click();
-    assert.equal(focused, 'buy');
-    assert.equal(shown, 'checkout');
+    assert.equal(get('selectedGiftPrice').textContent, expectedPrice);
+    assert.ok(get('buyRichGift').textContent.includes(expectedPrice));
     assert.equal(checkouts.length, 0);
-    get('prepareRecovery').checked = true;
+    assert.deepEqual(redirects, []);
+    get('buyRichGift').click();
     get('buyRichGift').click();
     await settle();
     assert.equal(checkouts.length, 1);
     assert.deepEqual(checkouts[0].payload, {
-      sender:'Sam', recipient:'Alex', message:'A personal dedication', prepare_recovery:true,
-      expected_amount_cents:offerActive ? 2450 : 4900, wall_opt_in:false, wall_alias:null,
+      sender:'Sam', recipient:'Alex', message:'A personal dedication',
+      expected_amount_cents:offerActive ? 2450 : 4900, campaign_ad:ad, wall_opt_in:false, wall_alias:null,
     });
-    assert.equal(get('giftRecoveryDialog').open, true);
-    assert.deepEqual(redirects, []);
-    get('replay').click();
-    assert.equal(actions.hidden, true);
+    assert.deepEqual(redirects, [mockStripe]);
+    assert.deepEqual(events, ['page_view','gift_personalize_start','gift_checkout_click']
+      .map(event => ({event, page:'gift', campaign_ad:ad})));
   }
 });
 
-test('the buyer preview action stays hidden on editions, receiver links and payment returns', () => {
-  for (const suffix of ['?tier=gold', '?e=r&n=Alex', '?order=fixture', '?test_order=fixture', '?stripe_test=1']) {
+test('an empty recipient cannot open the compact preview or start checkout', async () => {
+  const {document, checkouts, redirects, focused} = render('/gift.html?tier=rich-gift');
+  const get = id => document.getElementById(id);
+  get('name').value = '   ';
+  get('preview').click();
+  assert.equal(document.body.classList.contains('gift-preview-ready'), false);
+  assert.equal(get('envelope').classList.contains('open'), false);
+  assert.equal(get('giftRecipientError').hidden, false);
+  assert.equal(get('name').getAttribute('aria-invalid'), 'true');
+  assert.equal(focused.at(-1), get('name'));
+  get('buyRichGift').click();
+  await settle();
+  assert.deepEqual(checkouts, []);
+  assert.deepEqual(redirects, []);
+  get('name').value = 'Alex';
+  get('name').dispatchEvent(new document.defaultView.Event('input'));
+  assert.equal(get('giftRecipientError').hidden, true);
+  assert.equal(get('name').hasAttribute('aria-invalid'), false);
+  get('preview').click();
+  assert.equal(document.body.classList.contains('gift-preview-ready'), true);
+});
+
+test('editing an opened preview keeps the displayed gift and checkout draft in sync', async () => {
+  const {document, checkouts, focused, scrolled} = render('/gift.html?tier=rich-gift');
+  const get = id => document.getElementById(id);
+  get('name').value = 'Before';
+  get('preview').click();
+  get('editPreviewMessage').click();
+  assert.equal(focused.at(-1), get('message'));
+  assert.equal(scrolled.at(-1).element, get('message'));
+  for (const [id, value] of [['name','After'],['sender','A friend'],['message','The revised dedication']]) {
+    get(id).value = value;
+    get(id).dispatchEvent(new document.defaultView.Event('input'));
+  }
+  assert.equal(get('outName').textContent, 'After');
+  assert.equal(get('giftFullName').textContent, 'After');
+  assert.equal(get('outMessage').textContent, 'The revised dedication');
+  assert.equal(get('giftFullMessage').textContent, 'The revised dedication');
+  assert.equal(get('giftFullSender').textContent, 'A GIFT FROM A friend');
+  get('buyRichGift').click();
+  await settle();
+  assert.equal(checkouts.length, 1);
+  assert.equal(checkouts[0].payload.recipient, 'After');
+  assert.equal(checkouts[0].payload.sender, 'A friend');
+  assert.equal(checkouts[0].payload.message, 'The revised dedication');
+});
+
+test('the suggested dedication is saved exactly as previewed, including after clearing it before payment', async () => {
+  for (const clearAfterPreview of [false, true]) {
+    const {document, checkouts, redirects} = render('/gift.html?tier=rich-gift');
+    const get = id => document.getElementById(id);
+    get('name').value = 'Alex';
+    get('message').value = '   ';
+    const originalBuyButton = get('buyRichGift');
+    get('preview').click();
+    assert.equal(get('message').value, defaultDedication);
+    assert.equal(get('outMessage').textContent, defaultDedication);
+    assert.equal(get('giftFullMessage').textContent, defaultDedication);
+    assert.deepEqual(checkouts, []);
+    assert.deepEqual(redirects, []);
+    if (clearAfterPreview) {
+      get('message').value = '';
+      get('message').dispatchEvent(new document.defaultView.Event('input', {bubbles:true}));
+      assert.equal(get('giftFullMessage').textContent, defaultDedication);
+      assert.deepEqual(checkouts, []);
+    }
+    assert.equal(get('buyRichGift'), originalBuyButton);
+    assert.equal(document.querySelectorAll('#buyRichGift').length, 1);
+    originalBuyButton.click();
+    originalBuyButton.click();
+    await settle();
+    assert.equal(checkouts.length, 1);
+    assert.equal(checkouts[0].endpoint, 'rich-gift-checkout');
+    assert.equal(checkouts[0].payload.message, defaultDedication);
+    assert.equal(checkouts[0].payload.message, get('message').value);
+    assert.equal(checkouts[0].payload.message, get('giftFullMessage').textContent);
+    assert.deepEqual(redirects, [mockStripe]);
+  }
+});
+
+test('a missing optional wall alias opens its collapsed options and does not create a checkout', async () => {
+  const {document, checkouts, focused} = render('/gift.html?tier=rich-gift');
+  const get = id => document.getElementById(id);
+  get('name').value = 'Alex';
+  get('preview').click();
+  const options = get('giftPurchaseOptions');
+  assert.equal(options.hasAttribute('open'), false);
+  assert.equal(get('wallOptIn').checked, false);
+  assert.equal(get('prepareRecovery').checked, false);
+  get('wallOptIn').checked = true;
+  get('wallOptIn').dispatchEvent(new document.defaultView.Event('change'));
+  options.open = false;
+  get('buyRichGift').click();
+  await settle();
+  assert.equal(options.open, true);
+  assert.equal(get('wallAliasWrap').hidden, false);
+  assert.equal(focused.at(-1), get('wallAlias'));
+  assert.deepEqual(checkouts, []);
+  get('wallAlias').value = '  A quiet millionaire  ';
+  get('buyRichGift').click();
+  await settle();
+  assert.equal(checkouts.length, 1);
+  assert.equal(checkouts[0].payload.wall_opt_in, true);
+  assert.equal(checkouts[0].payload.wall_alias, 'A quiet millionaire');
+});
+
+test('cancelled checkout restores the compact preview without another payment attempt', async () => {
+  const draft = {recipient:'Alex', sender:'Sam', dedication:'Saved before leaving'};
+  const {document, checkouts, redirects, events} = render('/gift.html?tier=rich-gift&checkout=cancelled&trb_ad=' + ad, {draft});
+  const get = id => document.getElementById(id);
+  assert.equal(document.body.classList.contains('gift-preview-ready'), true);
+  assert.equal(get('envelope').classList.contains('open'), true);
+  assert.equal(get('giftFullName').textContent, draft.recipient);
+  assert.equal(get('giftFullMessage').textContent, draft.dedication);
+  assert.equal(get('giftFullSender').textContent, 'A GIFT FROM ' + draft.sender);
+  assert.match(get('checkoutNote').textContent, /checkout was closed/i);
+  assert.deepEqual(checkouts, []);
+  assert.deepEqual(redirects, []);
+  assert.deepEqual(events, []);
+  get('buyRichGift').click();
+  await settle();
+  assert.equal(checkouts.length, 1);
+  assert.equal(checkouts[0].payload.campaign_ad, ad);
+  assert.equal(checkouts[0].payload.message, draft.dedication);
+});
+
+test('the compact buyer flow stays off editions, receiver links and payment returns', () => {
+  for (const suffix of ['?tier=gold', '?tier=platinum', '?tier=diamond', '?e=r&n=Alex',
+    '?gift=sample', '#gift=sample', '?gift_token=fixture', '?complimentary=fixture',
+    '?order=fixture', '?test_order=fixture', '?session_id=cs_live_fixture']) {
     const { document, checkouts } = render('/gift.html' + suffix);
+    assert.equal(document.body.classList.contains('gift-purchase-flow'), false, suffix);
+    assert.equal(document.getElementById('richGiftCheckoutBox').parentNode, document.querySelector('.form'), suffix);
     document.getElementById('envelope').click();
     assert.equal(document.getElementById('previewPurchaseActions').hidden, true, suffix);
     assert.equal(checkouts.length, 0, suffix);
   }
+});
+
+test('the compact Stripe test route can only call the simulated test checkout', async () => {
+  const {document, checkouts, redirects, events} = render('/gift.html?tier=rich-gift&stripe_test=1');
+  const get = id => document.getElementById(id);
+  get('name').value = 'Sandbox recipient';
+  get('message').value = 'No real payment';
+  get('preview').click();
+  assert.equal(document.body.classList.contains('gift-preview-ready'), true);
+  assert.match(get('buyRichGift').textContent, /TEST CHECKOUT/);
+  get('buyRichGift').click();
+  await settle();
+  assert.deepEqual(checkouts, [{endpoint:'rich-gift-test-checkout', payload:{recipient:'Sandbox recipient',sender:'',message:'No real payment'}}]);
+  assert.deepEqual(redirects, [mockStripe]);
+  assert.deepEqual(events, []);
 });
