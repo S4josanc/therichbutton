@@ -47,10 +47,12 @@ body.gift-purchase-flow { background: radial-gradient(ellipse at 75% 16%, #35221
 .gift-purchase-flow .purchase-stage-heading h2 { font: 27px/1.25 'Playfair Display', Georgia, serif; margin: 6px 0 0; color: #f1dfbe; }
 .gift-purchase-flow .stage .envelope { width: min(340px, 100%); height: 220px; margin: 12px 0 0; flex-shrink: 0; }
 .gift-purchase-flow .stage .envelope:disabled { cursor: default; }
-.gift-purchase-flow .stage .letter { gap: 7px; }
-.gift-purchase-flow .stage .letter .monogram { font-size: 48px; }
-.gift-purchase-flow .stage .letter strong { font-size: 20px; }
-.gift-purchase-flow .stage .letter .message { font-size: 12px; }
+.gift-purchase-flow .stage .letter { gap: 6px; }
+.gift-purchase-flow .stage .letter .monogram { font-size: 40px; line-height: 1; }
+.gift-purchase-flow .stage .letter strong { font-size: 20px; line-height: 1.2; max-height: 48px; overflow: hidden; }
+/* The full dedication is readable beneath the envelope, including long names. */
+.gift-purchase-flow .stage .letter .message,
+.gift-purchase-flow .stage .letter #outSender { display: none; }
 .gift-purchase-flow .stage .hint { max-width: 32ch; margin: 26px 0 0; font-size: 13px; letter-spacing: 0; color: #c8b494; }
 .gift-purchase-flow #richGiftCheckoutBox { display: none; width: 100%; margin: 20px 0 0; padding: 21px 0 0; border: 0; border-top: 1px solid #aa8a5755; border-radius: 0; background: transparent; text-align: left; }
 .gift-purchase-flow.gift-preview-ready #richGiftCheckoutBox:not([hidden]) { display: block; }
@@ -101,6 +103,8 @@ body.gift-purchase-flow { background: radial-gradient(ellipse at 75% 16%, #35221
   .gift-purchase-flow .form { padding-inline: 16px; }
   .gift-purchase-flow .stage { padding-inline: 14px; }
   .gift-purchase-flow .stage .envelope { height: 185px; }
+  .gift-purchase-flow .stage .letter { gap: 4px; padding: 10px; }
+  .gift-purchase-flow .stage .letter .monogram { font-size: 32px; }
   .gift-purchase-flow #buyRichGift { font-size: 14px; }
 }
 @media (prefers-reduced-motion: reduce) {

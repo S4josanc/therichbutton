@@ -53,6 +53,7 @@
   stageHeading.innerHTML = '<span>Your private preview</span><h2>A little something for them.</h2>';
   stage.prepend(stageHeading);
   hint.textContent = 'Add their name, then preview your gift.';
+  envelope.querySelector('.letter > small:last-child').textContent = 'YOUR GIFT PREVIEW';
   envelope.disabled = true;
 
   // Move, do not duplicate: the original buy button still owns validation,
