@@ -10,6 +10,7 @@
     ['vault-v1-los-angeles', 'los-angeles'],
     ['envelope-v2-london', 'london'],
     ['button-v2-london', 'london'],
+    ['dad-v1-ireland', 'ireland'],
   ]);
   const home = current.pathname === '/' || current.pathname === '/index.html';
   const offer = current.pathname === '/rich-gift.html';

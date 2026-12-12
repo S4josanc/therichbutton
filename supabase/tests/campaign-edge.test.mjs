@@ -69,7 +69,7 @@ test("tags anonymous visits and buyer actions but drops arbitrary fields and ad 
   }
   assert.equal((await post({ event: "page_view", page: "gift", campaign_ad: ad })).status, 204);
   assert.deepEqual(rows.at(-1), { ...baseVisit, page: "gift", campaign_ad: ad });
-  for (const code of ["envelope-v2-london","button-v2-london"]) {
+  for (const code of ["envelope-v2-london","button-v2-london","dad-v1-ireland"]) {
     for (const [event,page] of [["page_view","rich-gift"],["gift_personalize_start","gift"],["gift_checkout_click","gift"]]) {
       assert.equal((await post({event,page,campaign_ad:code,email:"private@example.invalid"})).status,204);
       assert.deepEqual(rows.at(-1),{event_type:event,page,gift_kind:null,gift_id:null,campaign_ad:code});

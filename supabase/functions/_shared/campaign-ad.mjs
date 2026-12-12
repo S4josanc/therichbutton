@@ -2,7 +2,7 @@
 const adCodes = new Set([
   "vault-v1-miami", "vault-v1-dubai", "vault-v1-london",
   "vault-v1-new-york", "vault-v1-los-angeles",
-  "envelope-v2-london", "button-v2-london"
+  "envelope-v2-london", "button-v2-london", "dad-v1-ireland"
 ]);
 
 export function approvedAd(value) {
