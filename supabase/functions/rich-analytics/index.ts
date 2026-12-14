@@ -13,7 +13,12 @@ const purchasePages = new Set(["home", "gift", "rich-gift"]);
 const organicPages = new Set(["home", "gift", "rich-gift", "rich-gift-button", "gold", "platinum", "diamond"]);
 const organicActions = new Set(["organic_landing", "organic_checkout_click"]);
 const organicFields = new Set(["event", "page", "organic_post_id"]);
-const buyerActions = new Set(["gift_personalize_start", "gift_checkout_click"]);
+const buyerPages = new Map([
+  ["gift_personalize_start", ["gift", "rich-gift"]],
+  ["gift_sample_open", ["rich-gift"]],
+  ["gift_preview_open", ["gift", "rich-gift"]],
+  ["gift_checkout_click", ["gift"]],
+]);
 const recipientActions = new Set(["gift_open", "gift_reveal", "gift_cta_click"]);
 const response = (status: number) => new Response(null, { status, headers });
 
@@ -44,12 +49,12 @@ Deno.serve(async (req) => {
     giftId = id;
     giftKind = kind;
   } else {
-    if (event !== "page_view" && !(page === "gift" && buyerActions.has(event))) {
+    if (event !== "page_view" && !buyerPages.get(event)?.includes(page)) {
       return response(400);
     }
     // Recipient or preview contexts never contribute to campaign attribution.
     if (purchasePages.has(page) && !id && !kind && body.organic_post_id == null) ad = approvedAd(body.campaign_ad);
-    if (buyerActions.has(event) && (id || kind)) return response(400);
+    if (buyerPages.has(event) && (id || kind)) return response(400);
   }
 
   const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, {

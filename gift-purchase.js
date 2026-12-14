@@ -13,6 +13,22 @@
   const recipient = document.getElementById('name');
   const sender = document.getElementById('sender');
   const message = document.getElementById('message');
+  // Consume the name once, only on the exact public editor URL the buyer chose.
+  try {
+    const key = 'rich-gift-preview-handoff';
+    const raw = sessionStorage.getItem(key);
+    if (raw) {
+      sessionStorage.removeItem(key);
+      const handoff = JSON.parse(raw);
+      const age = Date.now() - handoff.at;
+      if (handoff.to === location.href && age >= 0 && age < 60000 &&
+          typeof handoff.name === 'string' && handoff.name.length <= recipient.maxLength &&
+          handoff.name.trim() && !recipient.value && !params.has('checkout')) {
+        recipient.value = handoff.name;
+        recipient.dataset.fromLandingPreview = 'true';
+      }
+    }
+  } catch { /* The editor also works when tab storage is unavailable. */ }
   const envelope = document.getElementById('envelope');
   const preview = document.getElementById('preview');
   const checkout = document.getElementById('richGiftCheckoutBox');
@@ -109,6 +125,7 @@
     envelope.disabled = false;
     envelope.click();
     edit.hidden = false;
+    if (scroll) preview.dispatchEvent(new Event('gift:preview'));
     if (scroll) stage.scrollIntoView({block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'});
   }
   preview.addEventListener('click', event => {

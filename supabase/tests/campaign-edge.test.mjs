@@ -369,3 +369,18 @@ test("a discounted gift can be fulfilled later only against its recorded quote a
   ]) assert.equal(validGiftPayment({ ...session, ...change }, order), false);
   assert.equal(validGiftPayment(session, { ...order, amount_cents: 4900 }), false);
 });
+
+test("the public sample and buyer preview use distinct events and never store a name or message", async () => {
+  const {post, rows} = await analyticsFixture();
+  const ad = "dad-v1-ireland";
+  for (const [event, page] of [["gift_sample_open", "rich-gift"], ["gift_preview_open", "rich-gift"],
+    ["gift_preview_open", "gift"], ["gift_personalize_start", "rich-gift"]]) {
+    assert.equal((await post({event, page, campaign_ad: ad, name: "Dad", message: "private"})).status, 204);
+    assert.deepEqual(rows.at(-1), {event_type: event, page, gift_kind: null, gift_id: null, campaign_ad: ad});
+    assert.equal((await post({event, page, campaign_ad: ad, kind: "paid"})).status, 400);
+  }
+  for (const [event, page] of [["gift_sample_open", "gift"], ["gift_preview_open", "open-gift"],
+    ["gift_checkout_click", "rich-gift"]]) {
+    assert.equal((await post({event, page})).status, 400);
+  }
+});

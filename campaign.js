@@ -161,8 +161,29 @@
   const organicGiftPage = post && (offer || (form && (!params.has('tier') || single(params, 'tier') === 'rich-gift')));
   if (!isPurchasePage && !organicGiftPage) return;
   if (!params.has('checkout')) record('page_view', {campaign_ad: ad});
+  if (offer) {
+    document.getElementById('preview-name')?.addEventListener('input', event => {
+      if (event.target.value.trim()) record('gift_personalize_start', {campaign_ad: ad});
+    });
+    const sample = document.getElementById('gift-sample');
+    sample?.addEventListener('toggle', () => {
+      if (sample.open && !sample.hasAttribute('data-personalized')) record('gift_sample_open', {campaign_ad: ad});
+    });
+    sample?.addEventListener('gift:preview', () => {
+      record('gift_personalize_start', {campaign_ad: ad});
+      record('gift_preview_open', {campaign_ad: ad});
+    });
+  }
   if (!form) return;
   const richGiftSelected = () => document.getElementById('tier')?.value === 'rich-gift';
+  if (document.getElementById('name')?.dataset?.fromLandingPreview === 'true') {
+    // The landing and this editor represent one personalization and first preview.
+    reported.add('gift_personalize_start');
+    reported.add('gift_preview_open');
+  }
+  document.getElementById('preview')?.addEventListener('gift:preview', () => {
+    if (richGiftSelected()) record('gift_preview_open', {campaign_ad: ad});
+  });
   for (const id of ['name', 'sender', 'message']) {
     document.getElementById(id)?.addEventListener('input', () => {
       if (richGiftSelected()) record('gift_personalize_start', {campaign_ad: ad});

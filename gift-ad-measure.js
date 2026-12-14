@@ -249,7 +249,7 @@
       banner.setAttribute('aria-labelledby', 'gift-ad-title');
       banner.innerHTML = '<strong id="gift-ad-title">Help us measure this ad?</strong><p>If you accept, Meta can receive gift views, checkout starts and confirmed purchases with their price. Meta receives browser and connection information. If you arrived from a Meta ad, we can include its click ID so Meta can match these events to that ad. Meta may use cookies. Buying works either way. <a href="/privacy.html#gift-ad-privacy">Privacy notice</a></p><div><button type="button" data-choice="decline">Decline</button><button type="button" data-choice="allow">Accept</button></div>';
       banner.hidden = true;
-      const anchor = document.querySelector('[data-bf-banner]') || document.querySelector('header');
+      const anchor = document.getElementById('gift-offer') || document.querySelector('[data-bf-banner]') || document.querySelector('header');
       if (anchor) anchor.after(banner); else document.body.prepend(banner);
       settings = document.createElement('button');
       settings.type = 'button';
