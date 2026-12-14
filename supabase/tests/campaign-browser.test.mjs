@@ -142,3 +142,61 @@ test('buyer pages suppress the referrer on the campaign script; recipient and de
     assert.ok(!read(name).includes('campaign.js'), name);
   }
 });
+
+
+test('the Irish sample, personalized preview and handoff keep the recipient out of analytics and URLs', () => {
+  class Element extends EventTarget {
+    hidden = false;
+    value = '';
+    textContent = '';
+    attributes = new Map();
+    querySelector = key => node(key);
+    setCustomValidity(message) { this.error = message; }
+    reportValidity() {}
+    setAttribute(key, value) { this.attributes.set(key, value); }
+    removeAttribute(key) { this.attributes.delete(key); }
+    hasAttribute(key) { return this.attributes.has(key); }
+    focus() {}
+  }
+  const elements = new Map();
+  function node(id) {
+    if (!elements.has(id)) elements.set(id, new Element());
+    return elements.get(id);
+  }
+  const href = base + '/rich-gift.html?utm_source=meta&utm_medium=paid_social&utm_campaign=christmas_2026&utm_content=dad-v1-ireland&utm_term=ireland';
+  const next = node('write-gift');
+  next.href = base + '/gift.html?tier=rich-gift';
+  const requests = [];
+  const storage = new Map();
+  const context = {
+    document: {getElementById: node, querySelectorAll: () => [next]},
+    window: {location: {href}}, Event, URL,
+    sessionStorage: {setItem: (key, value) => storage.set(key, JSON.parse(value))},
+    fetch: (_, options) => { requests.push(JSON.parse(options.body)); return Promise.resolve(); }
+  };
+  vm.runInNewContext(read('gift-landing.js'), context);
+  vm.runInNewContext(campaign, context);
+  const sample = node('gift-sample'), input = node('preview-name'), form = node('landing-preview');
+  form.dispatchEvent(new Event('submit'));
+  assert.ok(input.error);
+  sample.open = true;
+  sample.dispatchEvent(new Event('toggle'));
+  sample.dispatchEvent(new Event('toggle'));
+  input.value = ' Dad ';
+  input.dispatchEvent(new Event('input'));
+  form.dispatchEvent(new Event('submit'));
+  sample.dispatchEvent(new Event('toggle'));
+  form.dispatchEvent(new Event('submit'));
+  assert.equal(node('.card-name').textContent, 'For Dad');
+  assert.equal(next.hidden, false);
+  next.dispatchEvent(new Event('click'));
+  assert.equal(next.href, base + '/gift.html?tier=rich-gift&trb_ad=dad-v1-ireland');
+  assert.equal(storage.get('rich-gift-preview-handoff').name, 'Dad');
+  assert.equal(storage.get('rich-gift-preview-handoff').to, next.href);
+  assert.deepEqual(requests, ['page_view', 'gift_sample_open', 'gift_personalize_start', 'gift_preview_open']
+    .map(event => ({event, page: 'rich-gift', campaign_ad: 'dad-v1-ireland'})));
+  input.value = 'Emma';
+  input.dispatchEvent(new Event('input'));
+  assert.equal(next.hidden, true);
+  assert.equal(sample.open, false);
+});
